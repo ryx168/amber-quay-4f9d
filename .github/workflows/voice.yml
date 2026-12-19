@@ -1,0 +1,86 @@
+name: voice
+run-name: voice ${{ inputs.tag }}
+
+# One narration in the presenter's cloned voice (OmniVoice on CPU), for the XO Tours 1-minute ad
+# pipeline. The office PC dispatches this instead of synthesizing locally, waits, and downloads the
+# takes. Each take is its own job, so several takes cost no extra wall time; the caller keeps the
+# one with the lowest syllable error (out/take<N>.json).
+#
+# Dispatch:  gh workflow run voice.yml -f tag=<unique id> -f text=<narration> -f duration=<seconds> -f takes=2
+# Result:    artifacts voice-<tag>-take<N>  (take<N>.wav + take<N>.json), kept 3 days.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: unique id for this request (the caller finds its run by it)
+        required: true
+      text:
+        description: narration, Simplified Chinese, 20-400 characters
+        required: true
+      duration:
+        description: target length in seconds
+        required: true
+      takes:
+        description: parallel takes
+        type: choice
+        options: ["1", "2", "3"]
+        default: "2"
+
+permissions:
+  contents: read
+
+jobs:
+  take:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        take: ${{ fromJSON(inputs.takes == '3' && '[1,2,3]' || inputs.takes == '2' && '[1,2]' || '[1]') }}
+    env:
+      PYTHONUTF8: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      TOKENIZERS_PARALLELISM: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: .github/workflows/render.yml
+
+      - name: python packages (CPU torch + OmniVoice)
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q omnivoice soundfile librosa pypinyin
+          python -c "import torch, omnivoice; print('torch', torch.__version__)"; nproc; free -g | head -2
+
+      - name: cache the OmniVoice + Whisper checkpoints
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-omnivoice-whisper-v1
+          restore-keys: hf-omnivoice-
+
+      - name: decrypt the presenter voice reference (needs the VOICE_KEY secret)
+        env:
+          VOICE_KEY: ${{ secrets.VOICE_KEY }}
+        run: python voice_tool.py decrypt
+
+      - name: synthesize
+        env:
+          # passed through the environment, never pasted into the shell line
+          TEXT: ${{ inputs.text }}
+          DURATION: ${{ inputs.duration }}
+          TAKE: ${{ matrix.take }}
+        run: python voice_one.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ inputs.tag }}-take${{ matrix.take }}
+          path: out/take${{ matrix.take }}.*
+          retention-days: 3
+          if-no-files-found: error
