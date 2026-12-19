@@ -38,7 +38,14 @@ def main():
         sys.exit("DURATION must be 5-90 seconds (got %s)" % target)
     if not os.path.exists(REF):
         sys.exit("voice/ronnie_ref.wav is missing: the VOICE_KEY secret did not decrypt it")
-    ref_text = open(REF_TEXT, encoding="utf-8").read().strip()
+    # REF_MODE: none = no transcript passed (the PC pipeline's exact call; OmniVoice transcribes the reference itself),
+    # simp / trad = pass the Simplified / Traditional transcript. Measured 2026-12-18 on one 154-character narration:
+    # trad gave 24-26% wrong syllables where the PC (no transcript) gave 4%.
+    mode = (os.environ.get("REF_MODE") or "none").strip().lower()
+    ref_text = None
+    if mode in ("simp", "trad"):
+        ref_text = open(REF_TEXT.replace(".txt", "_simp.txt") if mode == "simp" else REF_TEXT, encoding="utf-8").read().strip()
+    print("reference transcript:", mode, flush=True)
 
     import soundfile as sf
     import torch
@@ -51,7 +58,8 @@ def main():
     t1 = time.time()
     # Same call as the PC pipeline (text + reference + duration); ref_text is the reference's
     # transcript, which spares the runner from transcribing the reference itself.
-    audio = model.generate(text=text, ref_audio=REF, ref_text=ref_text, duration=target)
+    kw = {"ref_text": ref_text} if ref_text else {}
+    audio = model.generate(text=text, ref_audio=REF, duration=target, **kw)
     synth = time.time() - t1
     os.makedirs(OUT, exist_ok=True)
     wav = os.path.join(OUT, "take%d.wav" % take)
@@ -60,7 +68,7 @@ def main():
     print("synthesized %.1f s of speech in %.0f s" % (seconds, synth), flush=True)
 
     info = {"take": take, "seconds": round(seconds, 2), "target": target,
-            "synth_seconds": round(synth), "syllable_error": None, "heard": None}
+            "synth_seconds": round(synth), "ref_mode": mode, "syllable_error": None, "heard": None}
     try:  # the check must never cost us a finished take
         import librosa
         from transformers import pipeline

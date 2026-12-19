@@ -26,6 +26,11 @@ on:
         type: choice
         options: ["1", "2", "3"]
         default: "2"
+      ref_mode:
+        description: reference transcript (none = the PC pipeline's call)
+        type: choice
+        options: ["none", "simp", "trad"]
+        default: "none"
 
 permissions:
   contents: read
@@ -76,6 +81,7 @@ jobs:
           TEXT: ${{ inputs.text }}
           DURATION: ${{ inputs.duration }}
           TAKE: ${{ matrix.take }}
+          REF_MODE: ${{ inputs.ref_mode }}
         run: python voice_one.py
 
       - uses: actions/upload-artifact@v4
