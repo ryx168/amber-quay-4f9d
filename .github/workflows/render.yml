@@ -128,6 +128,7 @@ jobs:
             out/contact_sheet.jpg
             out/tts_qa.json
             timing.json
+            assets/vo/*.wav
           if-no-files-found: warn
 
       - name: attach the MP4 to a release

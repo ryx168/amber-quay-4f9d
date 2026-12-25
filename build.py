@@ -35,7 +35,12 @@ SCRIPT = json.load(open(os.path.join(HERE, "script.json"), encoding="utf-8"))
 SHOTS = SCRIPT["shots"]
 VOICE = SCRIPT["voice"]
 REF_WAV = os.path.join(HERE, "voice", "ronnie_ref.wav")
-REF_TXT = os.path.join(HERE, "voice", "ref_text.txt")
+# The clone is fed Simplified Chinese only (owner's rule, 2026-12-18): narration `vo` lines in
+# script.json and this transcript. Traditional is for subtitles. voice/ref_text.txt (Traditional)
+# stays for voice.yml's "trad" mode.
+REF_TXT = os.path.join(HERE, "voice", "ref_text_simp.txt")
+if not os.path.exists(REF_TXT):
+    REF_TXT = os.path.join(HERE, "voice", "ref_text.txt")
 
 
 def arg(name, default=None):

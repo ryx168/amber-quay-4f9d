@@ -36,6 +36,14 @@ The passphrase file is kept outside every repository (on the owner's PC:
 `%USERPROFILE%\.config\amber-quay-4f9d\VOICE_KEY.txt`). Lose it and the `.enc` is unreadable;
 re-run `encrypt` from the original recording with a new key and update the secret.
 
+### Simplified for the voice, Traditional on screen
+
+Everything handed to the voice clone is Simplified Chinese: the `vo` lines in `script.json` and
+the reference transcript `voice/ref_text_simp.txt`. The clone misreads Traditional (measured
+2026-12-18: 24-26% wrong syllables with a Traditional transcript against 3-6% without). The `sub`
+lines, which are what viewers read, stay Traditional. `voice/ref_text.txt` is the Traditional
+transcript, kept for `voice.yml`'s `trad` mode.
+
 ### Pronunciation check
 
 OmniVoice samples randomly, so the same line can come out clean on one take and slurred on the
